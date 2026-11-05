@@ -107,24 +107,16 @@ use_matter = False
 # -----------------------------
 dt = 0.01
 T_max = 10.0
-sample_every = 10
+sample_every = 25
 
 n_steps_max = int(round(T_max / dt))
-times = np.arange(
-    0,
-    n_steps_max + 1,
-    sample_every
-) * dt
-
+times=np.linspace(0,0.00024,100)
 # -----------------------------
 # Alpha cases
 # -----------------------------
 alpha_cases = [
     (np.pi/2, r"\pi/2"),
-    (np.pi/3, r"\pi/3"),
     (np.pi/4, r"\pi/4"),
-    (np.pi/6, r"\pi/6"),
-    (0.0,     r"0"),
 ]
 
 # -----------------------------
@@ -250,7 +242,7 @@ def P_osc_RS(t_table, theta, omega, lam, J, initial_flavors=None, alpha=None):
         PP = np.reshape(P_flat, (n_modes, 3)).T
 
         for k in range(n_modes):
-            H_k = omega[k] * B + lam * L + J * np.sum(PP, axis=1)
+            H_k = omega[k] * B + lam * L + 1 * J * np.sum(PP, axis=1)
             res[3*k:3*k+3] = np.cross(H_k, PP[:, k])
 
         return res
@@ -461,6 +453,17 @@ def collective_oscillation_probability(
     if N1 < 1 or N2 < 1:
         raise ValueError("N1 and N2 must be positive integers.")
 
+
+    # ============================================================
+    # SPECIAL CASE: N2 = 1
+    # ============================================================
+
+    if N2 == 1:
+        return (
+            4.0 / (N1 + 1)**2
+            * np.sin(alpha)**2
+            * np.sin(lam * (N1 + 1) * t / 2)**2
+        ) 
     # ============================================================
     # Spin quantum numbers
     # ============================================================
@@ -590,7 +593,7 @@ def collective_oscillation_probability(
 
                 coefficient = C_initial * C_final
 
-                E_S = 2 * lam * Stotal * (Stotal + 1)
+                E_S = 1 * lam * Stotal * (Stotal + 1)
 
                 real_part += (
                     coefficient * np.cos(E_S * t)
@@ -816,7 +819,7 @@ def collective_oscillation_probability(
                 # Energy eigenvalue
 
                 E_S = (
-                    2 * lam
+                    1 * lam
                     * Stotal
                     * (Stotal + 1)
                 )
@@ -906,24 +909,16 @@ def calculate_one_time_point(args):
 # In[13]:
 
 
+
 # =====================================================
 # CELL 7: Compare RS mean field with analytical result
 #
 # SLURM ARRAY VERSION
 #
-# 25 SLURM array tasks
-# 4 CPUs per task
-# 4 Python workers per task
+# 200 SLURM array tasks:
+#     100 time points x 2 alpha cases
 #
-# Each SLURM task handles its assigned time points.
-# The time points within each task are calculated
-# in parallel using ProcessPoolExecutor.
-#
-# Results are saved as CSV files in:
-#     output/
-#
-# The filename contains the time range handled by
-# that SLURM task.
+# Each task calculates one (alpha, time) combination.
 # =====================================================
 
 if __name__ == "__main__":
@@ -936,65 +931,39 @@ if __name__ == "__main__":
 
     alpha_cases = [
         (np.pi/2, r"\pi/2"),
-        (np.pi/3, r"\pi/3"),
-        (np.pi/4, r"\pi/4"),
-        (np.pi/6, r"\pi/6"),
+        (np.pi/4, r"\pi/4")
     ]
 
     # -------------------------------------------------
     # SLURM array information
     # -------------------------------------------------
 
-    array_id = int(
-        os.environ["SLURM_ARRAY_TASK_ID"]
-    )
-
-    n_array_tasks = 25
-
-    # -------------------------------------------------
-    # Divide the complete time array among the
-    # 25 SLURM array tasks
-    #
-    # Example for 101 time points:
-    #
-    # Task 0  -> first 5 points
-    # Task 1  -> next 4 points
-    # ...
-    # Task 24 -> last 4 points
-    #
-    # This gives 101 points in total.
-    # -------------------------------------------------
+    array_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
 
     n_times_total = len(times)
+    n_alpha_total = len(alpha_cases)
 
-    base = n_times_total // n_array_tasks
-    remainder = n_times_total % n_array_tasks
+    n_tasks_total = n_times_total * n_alpha_total
 
-    if array_id < remainder:
-
-        start = array_id * (base + 1)
-        end = start + (base + 1)
-
-    else:
-
-        start = (
-            remainder * (base + 1)
-            + (array_id - remainder) * base
-        )
-
-        end = start + base
-
-    my_times = times[start:end]
-
-    # -------------------------------------------------
-    # Safety check
-    # -------------------------------------------------
-
-    if len(my_times) == 0:
+    if array_id >= n_tasks_total:
         raise RuntimeError(
-            f"SLURM array task {array_id} "
-            f"received no time points."
+            f"Invalid SLURM array task ID: {array_id}"
         )
+
+    # -------------------------------------------------
+    # Map task ID to alpha index and time index
+    # -------------------------------------------------
+
+    alpha_idx = array_id // n_times_total
+    time_idx = array_id % n_times_total
+
+    alpha, alpha_label = alpha_cases[alpha_idx]
+
+    t = float(times[time_idx])
+
+    # -------------------------------------------------
+    # Print task information
+    # -------------------------------------------------
 
     print(
         "\n=============================================="
@@ -1005,21 +974,19 @@ if __name__ == "__main__":
     )
 
     print(
-        f"Total time points = {n_times_total}"
+        f"Alpha index = {alpha_idx}"
     )
 
     print(
-        f"Time indices = {start} ... {end - 1}"
+        f"Alpha = {alpha_label}"
     )
 
     print(
-        f"Number of assigned time points = "
-        f"{len(my_times)}"
+        f"Time index = {time_idx}"
     )
 
     print(
-        f"Time range = "
-        f"{my_times[0]:.1f} ... {my_times[-1]:.1f}"
+        f"Time = {t:.6f}"
     )
 
     print(
@@ -1027,100 +994,33 @@ if __name__ == "__main__":
     )
 
     # -------------------------------------------------
+    # Calculate one (alpha, time) combination
+    # -------------------------------------------------
+
+    t_value, P_rs_value, P_analytic_value = (
+        calculate_one_time_point(
+            (alpha, t)
+        )
+    )
+
+    # -------------------------------------------------
     # Store results
     # -------------------------------------------------
 
-    rows = []
-
-    # -------------------------------------------------
-    # Loop over alpha sequentially
-    # -------------------------------------------------
-
-    for alpha, alpha_label in alpha_cases:
-
-        print(
-            f"\nTask {array_id}: "
-            f"Calculating alpha = {alpha_label}"
-        )
-
-        # -------------------------------------------------
-        # One calculation job per time point
-        # -------------------------------------------------
-
-        jobs = [
-            (alpha, float(t))
-            for t in my_times
-        ]
-
-        # -------------------------------------------------
-        # Four Python workers inside this SLURM task
-        #
-        # Therefore:
-        #
-        # 25 SLURM tasks x 4 Python workers
-        # = up to 100 simultaneous calculations
-        # -------------------------------------------------
-
-        with ProcessPoolExecutor(
-            max_workers=4
-        ) as executor:
-
-            output = list(
-                executor.map(
-                    calculate_one_time_point,
-                    jobs
-                )
-            )
-
-        # -------------------------------------------------
-        # Restore time ordering
-        # -------------------------------------------------
-
-        output.sort(
-            key=lambda x: x[0]
-        )
-
-        # -------------------------------------------------
-        # Store results in rows
-        # -------------------------------------------------
-
-        for t, P_rs_value, P_analytic_value in output:
-
-            rows.append(
-                {
-                    "time": t,
-                    "alpha": alpha,
-                    "P_RS": P_rs_value,
-                    "P_analytic": P_analytic_value,
-                }
-            )
-
-    # -----------------------------------------------------
-    # Convert results to DataFrame
-    # -----------------------------------------------------
-
     df = pd.DataFrame(
-        rows,
-        columns=[
-            "time",
-            "alpha",
-            "P_RS",
-            "P_analytic",
+        [
+            {
+                "time": t_value,
+                "alpha": alpha,
+                "P_RS": P_rs_value,
+                "P_analytic": P_analytic_value,
+            }
         ]
     )
 
-    # -----------------------------------------------------
-    # Sort by alpha and time
-    # -----------------------------------------------------
-
-    df.sort_values(
-        by=["alpha", "time"],
-        inplace=True
-    )
-
-    # -----------------------------------------------------
+    # -------------------------------------------------
     # Create output directory
-    # -----------------------------------------------------
+    # -------------------------------------------------
 
     output_dir = "output"
 
@@ -1129,31 +1029,29 @@ if __name__ == "__main__":
         exist_ok=True
     )
 
-    # -----------------------------------------------------
-    # Filename based on actual time range
-    # -----------------------------------------------------
-
-    t_start = my_times[0]
-    t_end = my_times[-1]
+    # -------------------------------------------------
+    # Filename
+    # -------------------------------------------------
 
     output_filename = os.path.join(
         output_dir,
         f"Analytic_vsRS_Ne{Ne}_Nx{Nx}"
-        f"_t{t_start:.1f}-{t_end:.1f}.csv"
+        f"_alpha{alpha_idx}"
+        f"_t{t:.6f}.csv"
     )
 
-    # -----------------------------------------------------
+    # -------------------------------------------------
     # Save CSV
-    # -----------------------------------------------------
+    # -------------------------------------------------
 
     df.to_csv(
         output_filename,
         index=False
     )
 
-    # -----------------------------------------------------
+    # -------------------------------------------------
     # Print summary
-    # -----------------------------------------------------
+    # -------------------------------------------------
 
     print(
         "\n=============================================="
@@ -1164,25 +1062,17 @@ if __name__ == "__main__":
     )
 
     print(
-        f"Time range = "
-        f"{t_start:.1f} to {t_end:.1f}"
+        f"Alpha = {alpha_label}"
     )
 
     print(
-        f"Rows written = {len(df)}"
+        f"Time = {t:.6f}"
     )
 
     print(
-        f"Results saved to:"
-    )
-
-    print(
-        output_filename
+        f"Results saved to: {output_filename}"
     )
 
     print(
         "=============================================="
     )
-
-
-# # 
