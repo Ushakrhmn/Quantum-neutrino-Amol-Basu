@@ -28,15 +28,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import scipy.integrate as integ
 
-from qiskit import (
-    QuantumCircuit,
-    QuantumRegister,
-    ClassicalRegister,
-    transpile
-)
-from qiskit_aer import AerSimulator
-from qiskit.quantum_info import SparsePauliOp
-from qiskit_ibm_runtime import QiskitRuntimeService, EstimatorV2 as Estimator
 
 
 # In[2]:
@@ -87,12 +78,6 @@ sample_every = 2000
 n_steps_max = int(round(T_max / dt))
 times = np.arange(0, n_steps_max+1 , sample_every) * dt
 
-# -----------------------------
-# Qiskit simulation parameters
-# -----------------------------
-shots = 4096
-seed_simulator = 12345
-backend = AerSimulator(seed_simulator=seed_simulator)
 
 # -----------------------------
 # Alpha cases
@@ -705,41 +690,21 @@ def entanglement_entropy(
 # In[ ]:
 
 
-
-
-
-# In[ ]:
-
-
-
-
-
-# In[ ]:
-
-
 # ============================================================
 # MAXIMUM OSCILLATION AMPLITUDE OF ENTANGLEMENT
-# N2 = 1
+# N1 = 1; user-defined N2
 # ============================================================
 
 import numpy as np
-import matplotlib.pyplot as plt
 from scipy.signal import find_peaks
-
-
+import os
+import sys
 # ------------------------------------------------------------
 # Parameters
 # ------------------------------------------------------------
 
 N2 = 1
-
-N1_min = 1
-N1_max = 1000
-
-N1_values = np.arange(
-    N1_min,
-    N1_max + 1
-)
+N1 = int(sys.argv[1])
 
 # Time interval in units of lambda^{-1}
 t_values = np.linspace(0, 10, 1001)
@@ -751,210 +716,95 @@ alpha_cases = [
     (np.pi/4, r"$\alpha=\pi/4$"),
 ]
 
-
 # ------------------------------------------------------------
-# Storage
+# Calculate maximum oscillation amplitude for each alpha
 # ------------------------------------------------------------
 
 amplitude_data = {}
 
-entropy_data_time = {}
-
-
-# ============================================================
-# Loop over alpha
-# ============================================================
-
 for alpha, alpha_label in alpha_cases:
 
-    print("\nCalculating:", alpha_label)
+    print(f"\nCalculating {alpha_label} for N1 = {N1}")
 
-    max_amplitudes = []
+    # Calculate entropy as a function of time
+    S_time = []
 
-    entropy_all = []
+    for t_scaled in t_values:
 
-    for i, N1 in enumerate(N1_values):
+        t = t_scaled / lam
 
-        # ----------------------------------------------------
-        # Calculate entropy as a function of time
-        # ----------------------------------------------------
-
-        S_time = []
-
-        for t_scaled in t_values:
-
-            t = t_scaled / lam
-
-            entropy, rho1, eigvals = entanglement_entropy(
-                N1=N1,
-                N2=N2,
-                t=t,
-                alpha=alpha,
-                lam=lam
-            )
-
-            S_time.append(entropy)
-
-        S_time = np.asarray(S_time)
-
-        entropy_all.append(S_time)
-
-        # ----------------------------------------------------
-        # Find local maxima and minima
-        # ----------------------------------------------------
-
-        maxima, _ = find_peaks(S_time)
-        minima, _ = find_peaks(-S_time)
-
-        # ----------------------------------------------------
-        # Combine extrema in chronological order
-        # ----------------------------------------------------
-
-        extrema = sorted(
-            [(idx, "max") for idx in maxima]
-            + [(idx, "min") for idx in minima]
+        entropy, rho1, eigvals = entanglement_entropy(
+            N1=N1,
+            N2=N2,
+            t=t,
+            alpha=alpha,
+            lam=lam
         )
 
-        # ----------------------------------------------------
-        # Calculate half peak-to-trough amplitudes
-        # using consecutive extrema of opposite type
-        # ----------------------------------------------------
+        S_time.append(entropy)
 
-        local_amplitudes = []
+    S_time = np.asarray(S_time)
 
-        for k in range(len(extrema) - 1):
+    # Find local maxima and minima
+    maxima, _ = find_peaks(S_time)
+    minima, _ = find_peaks(-S_time)
 
-            idx1, type1 = extrema[k]
-            idx2, type2 = extrema[k + 1]
+    # Combine extrema in chronological order
+    extrema = sorted(
+        [(idx, "max") for idx in maxima]
+        + [(idx, "min") for idx in minima]
+    )
 
-            if type1 != type2:
+    # Calculate half peak-to-trough amplitudes
+    # using consecutive extrema of opposite type
+    local_amplitudes = []
 
-                A = 0.5 * abs(
-                    S_time[idx2] - S_time[idx1]
-                )
+    for k in range(len(extrema) - 1):
 
-                local_amplitudes.append(A)
+        idx1, type1 = extrema[k]
+        idx2, type2 = extrema[k + 1]
 
-        # ----------------------------------------------------
-        # Maximum oscillation amplitude for this N2
-        # ----------------------------------------------------
+        if type1 != type2:
 
-        if len(local_amplitudes) > 0:
-
-            A_max = np.max(local_amplitudes)
-
-        else:
-
-            A_max = 0.0
-
-        max_amplitudes.append(A_max)
-
-        if (i + 1) % 100 == 0:
-            print(
-                f"Completed N1 = {N1}"
+            A = 0.5 * abs(
+                S_time[idx2] - S_time[idx1]
             )
 
-    # --------------------------------------------------------
-    # Store results
-    # --------------------------------------------------------
+            local_amplitudes.append(A)
 
-    amplitude_data[alpha_label] = np.asarray(
-        max_amplitudes
-    )
+    # Maximum oscillation amplitude for this N1
+    if len(local_amplitudes) > 0:
+        A_max = np.max(local_amplitudes)
+    else:
+        A_max = 0.0
 
-    entropy_data_time[alpha_label] = np.asarray(
-        entropy_all
-    )
+    amplitude_data[alpha_label] = A_max
+
+    print(f"A_max = {A_max:.12e}")
 
 
 # ============================================================
-# Plot maximum amplitude vs N2
+# Save result for this N1
 # ============================================================
 
-fig, axes = plt.subplots(
-    1,
-    2,
-    figsize=(13, 6),
-    sharex=True,
-    sharey=True
+output_dir = "/eos/user/u/urahaman/SWAN_projects/Quantum_F-L_MFT/single_angle/entanglement/N_2=1"
+
+os.makedirs(output_dir, exist_ok=True)
+
+output_file = os.path.join(
+    output_dir,
+    f"max_oscillation_amplitude_N1_{N1}_N2=1.txt"
 )
 
-for ax, (alpha, alpha_label) in zip(
-    axes,
-    alpha_cases
-):
-
-    ax.plot(
-        N1_values,
-        amplitude_data[alpha_label],
-        ".-",
-        markersize=3,
-        linewidth=1
-    )
-
-    ax.set_xlabel(
-        r"$N_1$",
-        fontsize=16
-    )
-
-    ax.set_ylabel(
-        r"$A_{\max}(N_1)$",
-        fontsize=16
-    )
-
-    ax.set_title(
-        alpha_label,
-        fontsize=16
-    )
-
-    ax.grid(
-        True,
-        linestyle="--",
-        alpha=0.5
-    )
-
-    ax.tick_params(
-        labelsize=12
-    )
-
-fig.suptitle(
-    r"Maximum entanglement oscillation amplitude: "
-    r"$N_2=1$",
-    fontsize=17
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# Save data
-# ============================================================
-
-output_data = np.column_stack([
-    N1_values,
-    amplitude_data[r"$\alpha=\pi/2$"],
-    amplitude_data[r"$\alpha=\pi/4$"]
-])
+A_max_alpha_pi2 = amplitude_data[r"$\alpha=\pi/2$"]
+A_max_alpha_pi4 = amplitude_data[r"$\alpha=\pi/4$"]
 
 np.savetxt(
-    "Data_entanglement/max_oscillation_amplitude_vs_N1.txt",
-    output_data,
-    header=(
-        "N1    A_max_alpha_pi_over_2    "
-        "A_max_alpha_pi_over_4"
-    ),
-    fmt=["%d", "%.12e", "%.12e"],
-    delimiter="\t"
+    output_file,
+    [[N1, A_max_alpha_pi2, A_max_alpha_pi4]],
+    header="N1 A_max_alpha_pi2 A_max_alpha_pi4",
+    fmt=["%d", "%.12e", "%.12e"]
 )
 
-print(
-    "\nMaximum oscillation amplitude data saved."
-)
-
-
-# In[ ]:
-
-
-
+print(f"Data saved to: {output_file}")
 

@@ -78,12 +78,6 @@ sample_every = 2000
 n_steps_max = int(round(T_max / dt))
 times = np.arange(0, n_steps_max+1 , sample_every) * dt
 
-# -----------------------------
-# Qiskit simulation parameters
-# -----------------------------
-shots = 4096
-seed_simulator = 12345
-backend = AerSimulator(seed_simulator=seed_simulator)
 
 # -----------------------------
 # Alpha cases
@@ -802,12 +796,15 @@ output_file = os.path.join(
     f"max_oscillation_amplitude_N1=1_N2_{N2}.txt"
 )
 
+A_max_alpha_pi2 = amplitude_data[r"$\alpha=\pi/2$"]
+A_max_alpha_pi4 = amplitude_data[r"$\alpha=\pi/4$"]
+
 np.savetxt(
     output_file,
     [[N2, A_max_alpha_pi2, A_max_alpha_pi4]],
-    header="N2 A_max_alpha_pi2 A_max_alpha_pi4"
+    header="N2 A_max_alpha_pi2 A_max_alpha_pi4",
+    fmt=["%d", "%.12e", "%.12e"]
 )
 
 print(f"Data saved to: {output_file}")
-
 

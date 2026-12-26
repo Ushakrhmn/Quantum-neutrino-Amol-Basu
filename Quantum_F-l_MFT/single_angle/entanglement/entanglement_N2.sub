@@ -1,0 +1,37 @@
+
+universe                = vanilla
+
+executable              = run_entanglement_N2.sh
+arguments               = $(N1)
+
+getenv                  = True
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+transfer_input_files    = entanglement_general_Ne_Nx1_t10-amp-max.py
+
+output                  = logs/job_$(N1).out
+error                   = logs/job_$(N1).err
+log                     = logs/condor.log
+
+request_cpus            = 1
+request_memory          = 2GB
+request_disk            = 2GB
+
++JobFlavour             = "workday"
+
+queue N1 from (
+1
+2
+4
+8
+16
+32
+64
+128
+256
+512
+1024
+)
+
