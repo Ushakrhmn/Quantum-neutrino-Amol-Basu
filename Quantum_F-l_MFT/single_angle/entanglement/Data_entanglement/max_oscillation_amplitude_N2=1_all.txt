@@ -1,0 +1,44 @@
+# N1 = 1
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+1 3.465542665672e-01 1.228808573942e-01
+
+# N1 = 2
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+2 3.465330903242e-01 1.228743971736e-01
+
+# N1 = 4
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+4 3.465512929573e-01 1.228793233518e-01
+
+# N1 = 8
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+8 3.354620663653e-01 1.186709804036e-01
+
+# N1 = 16
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+16 2.641581976539e-01 9.189819868684e-02
+
+# N1 = 32
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+32 1.803598034302e-01 6.121217634513e-02
+
+# N1 = 64
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+64 1.140921365192e-01 3.769171783311e-02
+
+# N1 = 128
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+128 6.563844519401e-02 2.113391065585e-02
+
+# N1 = 256
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+256 3.814188955855e-02 1.199357720482e-02
+
+# N1 = 512
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+512 2.243183280187e-02 6.905346010644e-03
+
+# N1 = 1024
+# N1 A_max_alpha_pi2 A_max_alpha_pi4
+1024 1.157533140817e-02 3.501603052194e-03
+
