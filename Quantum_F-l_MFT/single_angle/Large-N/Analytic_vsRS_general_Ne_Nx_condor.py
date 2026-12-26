@@ -101,7 +101,7 @@ times = np.linspace(0.0, 0.00024, 100)
 
 # This output directory is specifically for alpha = pi/2.
 alpha_cases = [
-    (np.pi / 2, r"\pi/2"),
+    (np.pi / 4, r"\pi/4"),
 ]
 
 # Interaction strength used in the analytical and RS calculations.

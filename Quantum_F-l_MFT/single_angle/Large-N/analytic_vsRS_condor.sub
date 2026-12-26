@@ -1,0 +1,20 @@
+universe = vanilla
+
+# Run condor_submit from the directory containing this submit file and the Python script.
+executable = /usr/bin/python3
+arguments = Analytic_vsRS_general_Ne_Nx_condor.py --Ne 1000 --Nx 1000 --task-id $(Process) --n-s-chunks 8
+
+should_transfer_files = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files = Analytic_vsRS_general_Ne_Nx_condor.py
+
+# CSV files are written directly to EOS by the Python script.
+request_cpus = 8
+request_memory = 8GB
+request_disk = 2GB
+
+output = logs/out.$(Process)
+error  = logs/err.$(Process)
+log    = logs/condor.log
+
+queue 100
