@@ -33,11 +33,11 @@ parser.add_argument(
     "--task-id",
     type=int,
     required=True,
-    help="HTCondor process ID (0 to 10)",
+    help="HTCondor process ID (0 to 21)",
 )
 parser.add_argument(
     "--output-dir",
-    default="/eos/user/u/urahaman/SWAN_projects/Quantum_F-L_MFT/single_angle/Time-averaged",
+    default="time_average_N1_128",
     help="Directory in which output data files are saved",
 )
 args = parser.parse_args()
@@ -64,22 +64,10 @@ ALPHA_CASES = [
     (np.pi / 4, "pi4"),
 ]
 
-T_START = 100.0
-T_END = 1000.0
-N_TIMES = 10000
+T_START = 0.0
+T_END = 100.0
+N_TIMES = 1000
 LAM = 1.0
-
-if not 0 <= args.task_id < len(N2_VALUES):
-    raise ValueError(
-        f"Invalid task ID {args.task_id}; expected 0 to {len(N2_VALUES)-1}."
-    )
-
-N2 = N2_VALUES[args.task_id]
-ratio = N2 / N1
-
-print(f"N1 = {N1}, N2 = {N2}, N2/N1 = {ratio}", flush=True)
-print(f"Time interval = [{T_START}, {T_END}], samples = {N_TIMES}", flush=True)
-
 
 # ============================================
 # CELL 4: Raffelt--Sigl mean-field solver
@@ -771,7 +759,7 @@ def time_averaged_probabilities(
         sector_cutoff=sector_cutoff,
     )
 
-    P_MB_avg = np.trapezoid(P_MB_values, times) / (t_end - t_start)
+    P_MB_avg = np.trapz(P_MB_values, times) / (t_end - t_start)
 
     # Raffelt--Sigl mean-field evolution for the same initial state.
     rs_result = run_rs_mean_field(
@@ -785,54 +773,77 @@ def time_averaged_probabilities(
     )
 
     P_RS_values = rs_result["P_e_to_mu_avg"]
-    P_RS_avg = np.trapezoid(P_RS_values, times) / (t_end - t_start)
+    P_RS_avg = np.trapz(P_RS_values, times) / (t_end - t_start)
 
     return float(P_MB_avg), float(P_RS_avg)
 
 
 # ---------------------------------------------------------------------
-# Main: one HTCondor job per N2
+# Main: one HTCondor job per (alpha, N2)
 # ---------------------------------------------------------------------
 
 def main():
+    n_n2 = len(N2_VALUES)
+    n_alpha = len(ALPHA_CASES)
+    n_total_tasks = n_n2 * n_alpha
+
+    if not 0 <= args.task_id < n_total_tasks:
+        raise ValueError(
+            f"Invalid task ID {args.task_id}; expected 0 to {n_total_tasks - 1}."
+        )
+
+    # Task IDs 0--10: alpha=pi/2, N2_VALUES in listed order.
+    # Task IDs 11--21: alpha=pi/4, N2_VALUES in listed order.
+    alpha_idx = args.task_id // n_n2
+    n2_idx = args.task_id % n_n2
+
+    alpha, alpha_label = ALPHA_CASES[alpha_idx]
+    N2 = N2_VALUES[n2_idx]
+    ratio = N2 / N1
+
     os.makedirs(args.output_dir, exist_ok=True)
 
-    for alpha, alpha_label in ALPHA_CASES:
-        print(
-            f"\\nCalculating N1={N1}, N2={N2}, alpha={alpha_label}",
-            flush=True,
-        )
+    print(f"N1 = {N1}, N2 = {N2}, N2/N1 = {ratio}", flush=True)
+    print(f"alpha = {alpha_label} ({alpha:.12g})", flush=True)
+    print(
+        f"Time interval = [{T_START}, {T_END}], samples = {N_TIMES}",
+        flush=True,
+    )
 
-        P_MB_avg, P_RS_avg = time_averaged_probabilities(
-            N1=N1,
-            N2=N2,
-            alpha=alpha,
-            t_start=T_START,
-            t_end=T_END,
-            n_times=N_TIMES,
-            lam=LAM,
-        )
+    print(
+        f"\\nCalculating N1={N1}, N2={N2}, alpha={alpha_label}",
+        flush=True,
+    )
 
-        output_filename = os.path.join(
-            args.output_dir,
-            f"P_avg_N1_{N1}_N2_{N2}_alpha_{alpha_label}.dat",
-        )
+    P_MB_avg, P_RS_avg = time_averaged_probabilities(
+        N1=N1,
+        N2=N2,
+        alpha=alpha,
+        t_start=T_START,
+        t_end=T_END,
+        n_times=N_TIMES,
+        lam=LAM,
+    )
 
-        # Three columns: N2/N1, time-averaged MB probability,
-        # and time-averaged Raffelt--Sigl mean-field probability.
-        np.savetxt(
-            output_filename,
-            np.array([[ratio, P_MB_avg, P_RS_avg]]),
-            header="N2_over_N1    P_avg_MB    P_avg_RS",
-            fmt=["%.12e", "%.12e", "%.12e"],
-        )
+    output_filename = os.path.join(
+        args.output_dir,
+        f"P_avg_N1_{N1}_N2_{N2}_alpha_{alpha_label}.dat",
+    )
 
-        print(f"N2/N1 = {ratio:.12e}", flush=True)
-        print(f"P_avg_MB = {P_MB_avg:.12e}", flush=True)
-        print(f"P_avg_RS = {P_RS_avg:.12e}", flush=True)
-        print(f"Saved: {output_filename}", flush=True)
+    # Three columns: N2/N1, time-averaged MB probability,
+    # and time-averaged Raffelt--Sigl mean-field probability.
+    np.savetxt(
+        output_filename,
+        np.array([[ratio, P_MB_avg, P_RS_avg]]),
+        header="N2_over_N1    P_avg_MB    P_avg_RS",
+        fmt=["%.12e", "%.12e", "%.12e"],
+    )
 
-    print(f"\\nCompleted task {args.task_id} for N2={N2}.", flush=True)
+    print(f"N2/N1 = {ratio:.12e}", flush=True)
+    print(f"P_avg_MB = {P_MB_avg:.12e}", flush=True)
+    print(f"P_avg_RS = {P_RS_avg:.12e}", flush=True)
+    print(f"Saved: {output_filename}", flush=True)
+    print(f"\\nCompleted task {args.task_id} for N2={N2}, alpha={alpha_label}.", flush=True)
 
 
 if __name__ == "__main__":

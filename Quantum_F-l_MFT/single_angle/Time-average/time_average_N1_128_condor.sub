@@ -1,22 +1,22 @@
 universe = vanilla
 
 executable = /usr/bin/python3
-arguments = time_average_N1_128_condor.py --task-id $(Process) --output-dir results_$(Process)
+arguments = time_average_N1_128_condor_22jobs.py --task-id $(Process) --output-dir results_$(Process)
 
 should_transfer_files = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files = time_average_N1_128_condor.py
+transfer_input_files = time_average_N1_128_condor_22jobs.py
 
-# One CPU per N2 job: parallelisation is across the 11 N2 jobs.
-request_cpus = 1
-request_memory = 4GB
+# One independent (alpha, N2) calculation per job.
+request_cpus = 2
+request_memory = 6GB
 request_disk = 2GB
 
-# Each job has a unique output directory, avoiding transfer collisions.
+# Each job writes to its own directory to avoid output collisions.
 transfer_output_files = results_$(Process)
 
 output = logs/out.$(Process)
 error  = logs/err.$(Process)
 log    = logs/time_average_N1_128.log
 
-queue 11
+queue 22
