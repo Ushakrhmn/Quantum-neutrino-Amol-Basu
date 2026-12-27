@@ -1,11 +1,11 @@
 universe = vanilla
 
 executable = /usr/bin/python3
-arguments = time_average_N1_128_condor_22jobs.py --task-id $(Process) --output-dir results_$(Process)
+arguments = time_average_N1_128_condor.py --task-id $(Process) --output-dir results_$(Process)
 
 should_transfer_files = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files = time_average_N1_128_condor_22jobs.py
+transfer_input_files = time_average_N1_128_condor.py
 
 # One independent (alpha, N2) calculation per job.
 request_cpus = 2

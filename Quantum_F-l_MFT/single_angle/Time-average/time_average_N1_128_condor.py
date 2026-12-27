@@ -37,7 +37,7 @@ parser.add_argument(
 )
 parser.add_argument(
     "--output-dir",
-    default="time_average_N1_128",
+    default="/eos/user/u/urahaman/SWAN_projects/Quantum_F-L_MFT/single_angle/Time-averaged/",
     help="Directory in which output data files are saved",
 )
 args = parser.parse_args()

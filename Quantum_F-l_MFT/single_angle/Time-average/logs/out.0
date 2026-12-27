@@ -1,0 +1,9 @@
+N1 = 128, N2 = 1, N2/N1 = 0.0078125
+alpha = pi2 (1.57079632679)
+Time interval = [0.0, 100.0], samples = 1000
+\nCalculating N1=128, N2=1, alpha=pi2
+N2/N1 = 7.812500000000e-03
+P_avg_MB = 1.200274801856e-04
+P_avg_RS = 0.000000000000e+00
+Saved: results_0/P_avg_N1_128_N2_1_alpha_pi2.dat
+\nCompleted task 0 for N2=1, alpha=pi2.
